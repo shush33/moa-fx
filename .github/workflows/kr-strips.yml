@@ -19,16 +19,17 @@ jobs:
       - name: Fonts
         run: |
           mkdir -p fonts
-          for w in Bold ExtraBold; do
+          for w in Regular Bold ExtraBold; do
             curl -sSfL -o fonts/Pretendard-$w.otf https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$w.otf
           done
       - run: pip install pillow==10.4.0
+      - run: python strips.py || true   # 환율도 30분마다 (2026-12-31)
       - run: python kr_strips.py
       - name: Commit if changed
         run: |
           git config user.name "kr-bot"
           git config user.email "kr-bot@users.noreply.github.com"
-          git add out/kr_head.png out/kr_hynix.png out/kr_samsung.png
+          git add out/fx_head.png out/fx_usd.png out/fx_jpy.png out/kr_head.png out/kr_hynix.png out/kr_samsung.png
           git diff --cached --quiet && exit 0
           git commit -m "kr strips $(date -u +%FT%H%M)"
           git pull --rebase
