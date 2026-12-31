@@ -1,4 +1,4 @@
-"""하이닉스·삼성전자 추정가 사이드바 띠 3장 (2026-12-12 사용자 요청, 시안 B 다크).
+"""하이닉스·삼성전자 추정가 사이드바 띠 3장 (2026-12-31 네이비+골드 카드, 환율은 strips.py).
 하이퍼리퀴드 xyz:SKHX·xyz:SMSN 선물 가격(달러) × 원/달러(Yahoo KRW=X) = 원화 추정가.
 비교 기준: 장 마감 뒤·휴장일엔 마지막 정규장 종가, 장중엔 전날 종가 (Yahoo 000660.KS / 005930.KS).
 제목은 시간에 따라: 장중 참고가 / 장 마감 후 추정가 / 주말 추정가 / 휴장일 추정가.
@@ -16,15 +16,51 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 FONTS = HERE / "fonts"
 KST = timezone(timedelta(hours=9))
-S = 2
-W, H = 170 * S, 30 * S
-RED, BLUE, GOLD = (226, 48, 56), (36, 99, 235), (255, 210, 77)
-BG_HEAD, BG_ROW, NAME, VAL, SUB = (18, 24, 40), (28, 36, 58), (170, 180, 200), (255, 255, 255), (130, 140, 165)
+K = 4   # 4배로 그려 2배로 줄임
+W, H = 170 * K, 30 * K
 STOCKS = [("kr_hynix", "SK하이닉스", "000660.KS", "xyz:SKHX"), ("kr_samsung", "삼성전자", "005930.KS", "xyz:SMSN")]
+INK, SUB = (15, 23, 42), (71, 85, 105)
+NAVY_T = dict(head=(20, 32, 72), line=(176, 188, 216), dot=(250, 204, 21))      # 추정가
+GOLD_T = dict(head=(146, 104, 28), line=(226, 204, 158), dot=(255, 236, 190))   # 환율
+DOWN, UP, FLAT = ((37, 99, 235), (239, 246, 255)), ((220, 38, 38), (254, 242, 242)), ((71, 85, 105), (241, 245, 249))
 
 
 def F(w, s):
-    return ImageFont.truetype(str(FONTS / f"Pretendard-{w}.otf"), int(s))
+    return ImageFont.truetype(str(FONTS / f"Pretendard-{w}.otf"), int(s * K))
+
+
+def save(im, key):
+    OUT.mkdir(exist_ok=True)
+    im.resize((340, 60), Image.LANCZOS).save(OUT / f"{key}.png")
+
+
+def head(key, th, title, r1, r2):
+    im = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, W - 1, H - 1], radius=6 * K, fill=th["head"])
+    d.ellipse([8 * K, 12 * K, 14 * K, 18 * K], fill=th["dot"])
+    d.text((19 * K, 15 * K), title, font=F("ExtraBold", 12.5), fill="white", anchor="lm")
+    d.text((W - 8 * K, 10 * K), r1, font=F("Bold", 7.5), fill=(226, 240, 240), anchor="rm")
+    d.text((W - 8 * K, 20.5 * K), r2, font=F("Bold", 7.5), fill=(226, 240, 240), anchor="rm")
+    save(im, key)
+
+
+def row(key, th, name, val, pct):
+    im = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, W - 1, H - 1], radius=6 * K, fill="white", outline=th["line"], width=K)
+    d.text((9 * K, 8.5 * K), name, font=F("Bold", 9), fill=SUB, anchor="lm")
+    f = F("ExtraBold", 14)
+    d.text((9 * K, 20.5 * K), val, font=f, fill=INK, anchor="lm")
+    d.text((9 * K + d.textlength(val, font=f) + 2 * K, 21 * K), "원", font=F("Bold", 9), fill=SUB, anchor="lm")
+    p = round(pct, 1)
+    c, bg = FLAT if p == 0 else UP if p > 0 else DOWN
+    t = "보합" if p == 0 else f"{'▲' if p > 0 else '▼'}{abs(p):.1f}%"
+    f = F("ExtraBold", 11)
+    w = d.textlength(t, font=f) + 11 * K
+    d.rounded_rectangle([W - 7 * K - w, 6.5 * K, W - 7 * K, 23.5 * K], radius=6 * K, fill=bg)
+    d.text((W - 7 * K - w / 2, 15 * K), t, font=f, fill=c, anchor="mm")
+    save(im, key)
 
 
 def get(url, data=None):
@@ -65,27 +101,9 @@ def main():
         base = float(m.get("chartPreviousClose") or m["previousClose"]) if open_ else float(m["regularMarketPrice"])
         est = px[hl] * fx
         rows.append((key, name, est, (est / base - 1) * 100))
-    OUT.mkdir(exist_ok=True)
-    # 제목 띠
-    im = Image.new("RGB", (W, H), BG_HEAD)
-    d = ImageDraw.Draw(im)
-    d.ellipse([7 * S, 12 * S, 13 * S, 18 * S], fill=GOLD)
-    d.text((17 * S, 15 * S), title, font=F("ExtraBold", 11.5 * S), fill=GOLD, anchor="lm")
-    d.text((W - 5 * S, 10 * S), now.strftime("%H:%M 기준"), font=F("Bold", 7 * S), fill=SUB, anchor="rm")
-    d.text((W - 5 * S, 21 * S), "공식 시세 아님", font=F("Bold", 7 * S), fill=SUB, anchor="rm")
-    im.save(OUT / "kr_head.png")
+    head("kr_head", NAVY_T, title, now.strftime("%H:%M 기준"), "공식 시세 아님")
     for key, name, est, pct in rows:
-        im = Image.new("RGB", (W, H), BG_ROW)
-        d = ImageDraw.Draw(im)
-        d.text((7 * S, 9 * S), name, font=F("Bold", 8 * S), fill=NAME, anchor="lm")
-        d.text((7 * S, 21 * S), f"{est:,.0f}원", font=F("ExtraBold", 12 * S), fill=VAL, anchor="lm")
-        col = RED if pct >= 0 else BLUE
-        t = f"{'▲' if pct >= 0 else '▼'}{abs(pct):.2f}%"
-        f = F("ExtraBold", 11 * S)
-        w = d.textlength(t, font=f) + 10 * S
-        d.rounded_rectangle([W - 5 * S - w, 7 * S, W - 5 * S, 23 * S], radius=8 * S, fill=col)
-        d.text((W - 5 * S - w / 2, 15 * S), t, font=f, fill="white", anchor="mm")
-        im.save(OUT / f"{key}.png")
+        row(key, NAVY_T, name, f"{est:,.0f}", pct)
     print(title, fx, [(n, round(e), round(p, 2)) for _, n, e, p in rows])
 
 

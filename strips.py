@@ -11,11 +11,9 @@ import json
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from PIL import Image, ImageDraw
+from kr_strips import GOLD_T, head, row
+from make_fx import fetch
 
-from make_fx import DOWN, NAVY, OUT, SUB, UP, YELLOW, S, W, f, fetch
-
-H = 30 * S
 KST = timezone(timedelta(hours=9))
 
 
@@ -34,7 +32,7 @@ def fetch_live():
         jn, jp, _ = yahoo("JPYKRW=X")
         if not (900 < un < 2500 and 3 < jn < 20):      # 엉뚱한 값이면 버림
             raise ValueError((un, jn))
-        return f"{t.month}.{t.day} {t.hour:02d}시 기준", (un, up), (jn * 100, jp * 100)
+        return f"{t.month}.{t.day} {t:%H:%M}", (un, up), (jn * 100, jp * 100)
     except Exception as e:
         print("yahoo 실패, 유럽중앙은행 자료로:", e)
         usd, jpy = fetch()
@@ -43,38 +41,9 @@ def fetch_live():
         return lab, (usd[-1][1], usd[-2][1]), (jpy[-1][1], jpy[-2][1])
 
 
-def base(fill="#FFFFFF", outline=NAVY):
-    img = Image.new("RGB", (W, H), "#FFFFFF")
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, W - 1, H - 1], radius=8 * S, fill=fill, outline=outline, width=S)
-    return img, d
-
-
-def head(label):
-    img, d = base(NAVY)
-    d.text((10 * S, H / 2), "오늘의 환율", font=f("x", 12), fill="#FFFFFF", anchor="lm")
-    d.text((W - 10 * S, H / 2), label, font=f("b", 9.5), fill=YELLOW, anchor="rm")
-    return img
-
-
-def strip(code, pair):
-    now, prev = pair
-    ch = now - prev
-    pct = ch / prev * 100
-    col = UP if ch > 0 else DOWN if ch < 0 else SUB
-    arrow = "▲" if ch > 0 else "▼" if ch < 0 else "-"
-    img, d = base()
-    d.rounded_rectangle([6 * S, 7 * S, 40 * S, 23 * S], radius=8 * S, fill=NAVY)
-    d.text((23 * S, H / 2), code, font=f("b", 8.5), fill=YELLOW, anchor="mm")
-    d.text((46 * S, H / 2 + 0.5 * S), f"{now:,.2f}", font=f("x", 12.5), fill=NAVY, anchor="lm")
-    d.text((W - 8 * S, H / 2), f"{arrow}{abs(pct):.2f}%", font=f("b", 9), fill=col, anchor="rm")
-    return img
-
-
 if __name__ == "__main__":
     label, usd, jpy = fetch_live()
-    OUT.mkdir(exist_ok=True)
-    head(label).save(OUT / "fx_head.png", optimize=True)
-    strip("1달러", usd).save(OUT / "fx_usd.png", optimize=True)
-    strip("100엔", jpy).save(OUT / "fx_jpy.png", optimize=True)
+    head("fx_head", GOLD_T, "환율", label, "시장 환율 참고")
+    row("fx_usd", GOLD_T, "1달러", f"{usd[0]:,.2f}", (usd[0] / usd[1] - 1) * 100)
+    row("fx_jpy", GOLD_T, "100엔", f"{jpy[0]:,.2f}", (jpy[0] / jpy[1] - 1) * 100)
     print("ok", label, usd, jpy)
